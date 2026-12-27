@@ -16,6 +16,18 @@ Cada requisito tiene un ID estable (`D007-ARTn`) que se usa en pruebas, mensajes
 | `D007-ART22` | 22 | Control de cambios | Registro de cambios significativos (objetivo, criterios, datos, proveedor) y alerta si la ficha lleva más de 12 meses sin actualizar | `tk changelog` | 4.2 | [ ] |
 | `D007-ART23` | 23 | Cláusulas contractuales con proveedores del Estado | Fuera del alcance v1.0; plantillas de cláusulas tipo | (posterior) | Post-1.0 | [ ] |
 
+## Supuestos de implementación de la ficha (D007-ART9)
+
+Implementada en `src/transparencia_kit/ficha.py`. Decisiones que **no vienen del plan** y deben verificarse:
+
+| Supuesto | Estado |
+|---|---|
+| Valores permitidos de `estado`: `en_diseno`, `en_desarrollo`, `en_produccion`, `fuera_de_servicio` | `[TBD]` provisional; contrastar con el art. 9 |
+| Si `usa_datos_personales` es verdadero, `tipos_de_datos` no puede estar vacío | Supuesto razonable, `[TBD]` |
+| `version` con formato `MAYOR.MENOR.PARCHE` | Decisión de diseño |
+| `fecha_actualizacion` no puede ser futura | Decisión de diseño (necesaria para la alerta de 12 meses, art. 22) |
+| Los contactos (objeciones e información) son correos electrónicos | Según el plan; si la directiva admite otros canales (URL, teléfono), ampliar |
+
 ## Requisitos adicionales de mayor exigencia (art. 13)
 
 Según el paso 2.3 del plan, `validate` exige además, solo para sistemas de mayor exigencia:
