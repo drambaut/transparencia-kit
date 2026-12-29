@@ -19,6 +19,7 @@ CAMPOS_OBLIGATORIOS = [
     "tipos_de_datos",
     "desarrollador",
     "contacto_objeciones",
+    "plazo_objeciones",
     "contacto_informacion",
     "version",
     "fecha_actualizacion",
@@ -31,11 +32,12 @@ def datos_validos() -> dict:
         "nombre": "Asistente virtual de trámites",
         "objetivo": "Orientar a la ciudadanía sobre trámites.",
         "funcion": "Responde preguntas frecuentes en lenguaje natural.",
-        "estado": "en_produccion",
+        "estado": "implementacion",
         "usa_datos_personales": True,
         "tipos_de_datos": ["nombre", "correo electrónico"],
         "desarrollador": "Entidad Ejemplo",
         "contacto_objeciones": "objeciones@entidad.gov.co",
+        "plazo_objeciones": "5 días hábiles",
         "contacto_informacion": "info@entidad.gov.co",
         "version": "1.0.0",
         "fecha_actualizacion": "2026-01-15",
@@ -52,15 +54,30 @@ def test_ficha_valida(datos_validos):
     ficha = Ficha.desde_diccionario(datos_validos)
 
     assert ficha.nombre == "Asistente virtual de trámites"
-    assert ficha.estado is EstadoSistema.EN_PRODUCCION
+    assert ficha.estado is EstadoSistema.IMPLEMENTACION
     assert ficha.fecha_actualizacion == date(2026, 1, 15)
     assert ficha.tipos_de_datos == ["nombre", "correo electrónico"]
+    assert ficha.plazo_objeciones == "5 días hábiles"
 
 
 def test_ficha_valida_sin_datos_personales(datos_validos):
-    datos_validos.update(usa_datos_personales=False, tipos_de_datos=[])
+    datos_validos.update(usa_datos_personales=False, tipos_de_datos=["texto", "imágenes"])
 
-    assert Ficha.desde_diccionario(datos_validos).tipos_de_datos == []
+    assert Ficha.desde_diccionario(datos_validos).tipos_de_datos == ["texto", "imágenes"]
+
+
+@pytest.mark.parametrize("usa_datos_personales", [True, False])
+def test_los_tipos_de_datos_son_obligatorios_aunque_no_haya_datos_personales(
+    datos_validos, usa_datos_personales
+):
+    # Art. 9, literal f): se identifican las categorías de datos que procesa el sistema.
+    datos_validos.update(usa_datos_personales=usa_datos_personales, tipos_de_datos=[])
+
+    (error,) = errores_de(datos_validos)
+
+    assert error.startswith(
+        f"[{REQUISITO_FICHA}] El campo «tipos_de_datos» debe indicar al menos un tipo de dato"
+    )
 
 
 def test_acepta_fecha_como_objeto_date(datos_validos):
@@ -88,7 +105,9 @@ def test_campo_faltante(datos_validos, campo):
     ]
 
 
-@pytest.mark.parametrize("campo", ["nombre", "objetivo", "funcion", "desarrollador"])
+@pytest.mark.parametrize(
+    "campo", ["nombre", "objetivo", "funcion", "desarrollador", "plazo_objeciones"]
+)
 @pytest.mark.parametrize("vacio", ["", "   "])
 def test_texto_vacio(datos_validos, campo, vacio):
     datos_validos[campo] = vacio
@@ -115,23 +134,82 @@ def test_estado_no_permitido(datos_validos):
 
 
 @pytest.mark.parametrize("campo", ["contacto_objeciones", "contacto_informacion"])
-@pytest.mark.parametrize("correo", ["sin-arroba", "a@", "@dominio.co", "dos@@dominio.co"])
+@pytest.mark.parametrize("correo", ["a@", "@dominio.co", "dos@@dominio.co", "nombre@"])
 def test_correo_mal_formado(datos_validos, campo, correo):
     datos_validos[campo] = correo
 
     assert errores_de(datos_validos) == [
-        f"[{REQUISITO_FICHA}] El campo «{campo}» no es un correo electrónico válido "
-        "(ejemplo: nombre@entidad.gov.co)."
+        f"[{REQUISITO_FICHA}] El campo «{campo}» parece un correo electrónico pero no es "
+        "válido (ejemplo: nombre@entidad.gov.co)."
     ]
 
 
-def test_datos_personales_sin_tipos(datos_validos):
-    datos_validos["tipos_de_datos"] = []
+@pytest.mark.parametrize("campo", ["contacto_objeciones", "contacto_informacion"])
+@pytest.mark.parametrize(
+    "medio",
+    [
+        "Ventanilla de atención al ciudadano, sede central",
+        "https://entidad.example.org/objeciones",
+        "Línea 018000 123456",
+    ],
+)
+def test_el_contacto_puede_ser_otro_medio_institucional(datos_validos, campo, medio):
+    # Art. 9, literales h) e i): «correo electrónico y/o medio de contacto institucional».
+    datos_validos[campo] = medio
+
+    assert getattr(Ficha.desde_diccionario(datos_validos), campo) == medio
+
+
+@pytest.mark.parametrize(
+    "estado", ["desarrollo", "implementacion", "suspension", "descontinuacion"]
+)
+def test_estados_permitidos_segun_el_art_9(datos_validos, estado):
+    datos_validos.update(
+        estado=estado,
+        fecha_estimada_implementacion="2027-06-01",
+        motivo_estado="Motivo",
+        fecha_decision_estado="2026-03-01",
+    )
+
+    assert Ficha.desde_diccionario(datos_validos).estado.value == estado
+
+
+def test_en_desarrollo_exige_la_fecha_estimada_de_implementacion(datos_validos):
+    datos_validos["estado"] = "desarrollo"
 
     assert errores_de(datos_validos) == [
-        f"[{REQUISITO_FICHA}] El campo «tipos_de_datos» debe indicar al menos un tipo de dato "
-        "cuando el sistema usa datos personales."
+        f"[{REQUISITO_FICHA}] El campo «fecha_estimada_implementacion» es obligatorio cuando "
+        "el sistema está en desarrollo (fecha estimada de paso a implementación)."
     ]
+
+
+def test_en_implementacion_no_se_exige_fecha_estimada(datos_validos):
+    assert Ficha.desde_diccionario(datos_validos).fecha_estimada_implementacion is None
+
+
+@pytest.mark.parametrize("estado", ["suspension", "descontinuacion"])
+def test_suspendido_o_descontinuado_exige_motivo_y_fecha_segun_el_art_10(datos_validos, estado):
+    datos_validos["estado"] = estado
+
+    assert errores_de(datos_validos) == [
+        "[D007-ART10] El campo «motivo_estado» es obligatorio cuando el sistema está "
+        "suspendido o descontinuado.",
+        "[D007-ART10] El campo «fecha_decision_estado» es obligatorio cuando el sistema está "
+        "suspendido o descontinuado.",
+    ]
+
+
+def test_suspendido_con_motivo_y_fecha_es_valido(datos_validos):
+    datos_validos.update(
+        estado="suspension",
+        motivo_estado="Se detectaron sesgos en las pruebas de seguimiento.",
+        fecha_decision_estado="2026-03-01",
+    )
+
+    ficha = Ficha.desde_diccionario(datos_validos)
+
+    assert ficha.motivo_estado.startswith("Se detectaron")
+    assert ficha.fecha_decision_estado == date(2026, 3, 1)
 
 
 def test_tipos_de_datos_con_elemento_vacio(datos_validos):
@@ -213,7 +291,7 @@ def test_campo_desconocido(datos_validos):
 def test_reporta_todos_los_errores_juntos(datos_validos):
     del datos_validos["nombre"]
     datos_validos["estado"] = "otro"
-    datos_validos["contacto_informacion"] = "malo"
+    datos_validos["contacto_informacion"] = "malo@"
 
     with pytest.raises(FichaInvalidaError) as info:
         Ficha.desde_diccionario(datos_validos)
@@ -230,6 +308,94 @@ def test_entrada_que_no_es_diccionario(entrada):
     assert errores_de(entrada) == [
         f"[{REQUISITO_FICHA}] La ficha debe ser un conjunto de campos (clave: valor)."
     ]
+
+
+def test_clasificacion_valida_y_propiedades_derivadas(datos_validos):
+    datos_validos["clasificacion"] = {
+        "criterios_alcance": ["usa_ia", "es_sda"],
+        "categorias_mayor_exigencia": ["beneficios"],
+    }
+
+    clasificacion = Ficha.desde_diccionario(datos_validos).clasificacion
+
+    assert clasificacion.esta_cubierto is True
+    assert clasificacion.es_mayor_exigencia is True
+
+
+def test_clasificacion_vacia_es_no_cubierta(datos_validos):
+    datos_validos["clasificacion"] = {"criterios_alcance": [], "categorias_mayor_exigencia": []}
+
+    clasificacion = Ficha.desde_diccionario(datos_validos).clasificacion
+
+    assert clasificacion.esta_cubierto is False
+    assert clasificacion.es_mayor_exigencia is False
+
+
+def test_ficha_sin_clasificar_es_valida(datos_validos):
+    ficha = Ficha.desde_diccionario(datos_validos)
+
+    assert ficha.clasificacion is None
+    assert ficha.informacion_adicional is None
+
+
+def test_clasificacion_con_valor_no_permitido_lista_las_opciones(datos_validos):
+    datos_validos["clasificacion"] = {
+        "criterios_alcance": ["magia"],
+        "categorias_mayor_exigencia": [],
+    }
+
+    (error,) = errores_de(datos_validos)
+
+    assert error.startswith("[D007-ART6, D007-ART13] El campo «clasificacion.criterios_alcance.0»")
+    assert "usa_ia, es_sda, rastrea_individuos" in error
+
+
+def test_clasificacion_incompleta(datos_validos):
+    datos_validos["clasificacion"] = {"criterios_alcance": ["usa_ia"]}
+
+    assert errores_de(datos_validos) == [
+        "[D007-ART6, D007-ART13] El campo «clasificacion.categorias_mayor_exigencia» "
+        "es obligatorio."
+    ]
+
+
+def test_informacion_adicional_con_texto_vacio_cita_el_art_13(datos_validos):
+    datos_validos["informacion_adicional"] = {"criterios_decision": "  "}
+
+    assert errores_de(datos_validos) == [
+        "[D007-ART13] El campo «informacion_adicional.criterios_decision» no puede estar vacío."
+    ]
+
+
+def test_informacion_adicional_con_campo_desconocido(datos_validos):
+    datos_validos["informacion_adicional"] = {"criterio_decision": "typo"}
+
+    assert errores_de(datos_validos) == [
+        "[D007-ART13] El campo «informacion_adicional.criterio_decision» no es un campo "
+        "reconocido de la ficha."
+    ]
+
+
+def test_informacion_adicional_con_tipo_incorrecto(datos_validos):
+    datos_validos["informacion_adicional"] = "texto suelto"
+
+    assert errores_de(datos_validos) == [
+        "[D007-ART13] El campo «informacion_adicional» debe ser un conjunto de campos "
+        "(clave: valor)."
+    ]
+
+
+def test_informacion_adicional_anidada_acepta_campos_parciales(datos_validos):
+    datos_validos["informacion_adicional"] = {
+        "procedimiento_objeciones": {"plazos": "5 días"},
+        "entrenamiento": {"usa_modelos_entrenados": False},
+    }
+
+    info = Ficha.desde_diccionario(datos_validos).informacion_adicional
+
+    assert info.procedimiento_objeciones.plazos == "5 días"
+    assert info.procedimiento_objeciones.canales is None
+    assert info.entrenamiento.usa_modelos_entrenados is False
 
 
 def test_error_desconocido_tiene_mensaje_generico():

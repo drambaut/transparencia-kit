@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ ficha.nombre }} · Información pública del sistema algorítmico</title>
+<meta name="description" content="Qué hace el sistema algorítmico «{{ ficha.nombre }}», qué datos usa, quién lo desarrolló y cómo presentar una objeción.">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.0625rem; line-height: 1.65; color: #1a1a1a; background: #ffffff; }
+  .saltar { position: absolute; left: -999px; top: 0; background: #1a1a1a; color: #ffffff; padding: .75rem 1rem; z-index: 10; }
+  .saltar:focus { left: 0; }
+  header, main, footer { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
+  header { padding-top: 2rem; padding-bottom: 1rem; border-bottom: 4px solid #0b5cad; }
+  .etiqueta { margin: 0 0 .25rem; font-size: .9rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: #3d3d3d; }
+  h1 { margin: 0 0 .5rem; font-size: 2rem; line-height: 1.25; }
+  h2 { margin: 2.5rem 0 .75rem; font-size: 1.5rem; line-height: 1.3; }
+  h3 { margin: 1.75rem 0 .5rem; font-size: 1.2rem; line-height: 1.3; }
+  p, ul, dl { margin: 0 0 1rem; }
+  dt { font-weight: 700; margin-top: 1rem; }
+  dd { margin: .25rem 0 0; }
+  a { color: #0b5cad; text-decoration: underline; }
+  a:focus-visible, .saltar:focus-visible { outline: 3px solid #b45f06; outline-offset: 2px; }
+  .actualizacion { margin: 0; color: #3d3d3d; }
+  .aviso { background: #f3f6fa; border-left: 4px solid #0b5cad; padding: .75rem 1rem; }
+  footer { margin-top: 3rem; padding-top: 1rem; padding-bottom: 2rem; border-top: 1px solid #c8c8c8; font-size: .95rem; color: #3d3d3d; }
+  @media print { .saltar { display: none; } a { color: inherit; } }
+</style>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<header>
+  <p class="etiqueta">Sistema algorítmico utilizado por el Estado</p>
+  <h1>{{ ficha.nombre }}</h1>
+  <p class="actualizacion">Información actualizada el {{ ficha.fecha_actualizacion|fecha_larga }} · Versión {{ ficha.version }}</p>
+</header>
+<main id="contenido">
+  <p>Esta página explica, en lenguaje sencillo, qué hace este sistema, qué datos usa y cómo puede usted pedir que se revise una decisión. La información sigue los estándares de transparencia algorítmica de la Directiva Conjunta 007 de 2025 de la Procuraduría General de la Nación y la Defensoría del Pueblo.</p>
+
+  <h2 id="que-es">¿Qué es y para qué sirve?</h2>
+  <dl>
+    <dt>¿Para qué sirve?</dt>
+    {% for p in ficha.objetivo|parrafos %}
+    <dd>{{ p }}</dd>
+    {% endfor %}
+    <dt>¿Qué hace?</dt>
+    {% for p in ficha.funcion|parrafos %}
+    <dd>{{ p }}</dd>
+    {% endfor %}
+    <dt>¿En qué etapa está?</dt>
+    <dd>{{ estado }}</dd>
+    <dt>¿Quién lo desarrolló?</dt>
+    <dd>{{ ficha.desarrollador }}</dd>
+  </dl>
+
+  <h2 id="datos">¿Qué datos usa?</h2>
+  {% if ficha.usa_datos_personales %}
+  <p><strong>Sí, el sistema usa datos personales.</strong></p>
+  {% else %}
+  <p><strong>No, el sistema no usa datos personales.</strong></p>
+  {% endif %}
+  <p>Tipos de datos que usa el sistema:</p>
+  <ul>
+    {% for tipo in ficha.tipos_de_datos %}
+    <li>{{ tipo }}</li>
+    {% endfor %}
+  </ul>
+
+  <h2 id="objeciones">¿No está de acuerdo con una decisión? Presente una objeción</h2>
+  <p>Si una decisión que le afecta fue tomada total o parcialmente por este sistema, puede pedir que se revise.</p>
+  <dl>
+    <dt>¿A dónde dirigirse?</dt>
+    <dd>{{ ficha.contacto_objeciones|enlace }}</dd>
+    <dt>¿En qué plazo?</dt>
+    <dd>{{ ficha.plazo_objeciones }}</dd>
+  </dl>
+
+  <h2 id="mas-informacion">¿Quiere saber más?</h2>
+  <dl>
+    <dt>Contacto para consultas</dt>
+    <dd>{{ ficha.contacto_informacion|enlace }}</dd>
+  </dl>
+  <p>Las consultas se responden en el plazo que fija el artículo 14 de la Ley 1755 de 2015.</p>
+{% if mayor_exigencia %}
+
+  <h2 id="mayor-exigencia">Información adicional: sistema de mayor exigencia</h2>
+  <p class="aviso">Este sistema se usa para:</p>
+  <ul>
+    {% for categoria in categorias %}
+    <li>{{ categoria.nombre }}</li>
+    {% endfor %}
+  </ul>
+  <p>Por eso la entidad publica información adicional, como lo exige el artículo 13 de la directiva, para que cualquier persona pueda entender cómo funciona el sistema y qué efectos puede tener.</p>
+  {% if info.criterios_decision %}
+
+  <h3 id="criterios">¿Cómo decide el sistema?</h3>
+  {% for p in info.criterios_decision|parrafos %}
+  <p>{{ p }}</p>
+  {% endfor %}
+  {% endif %}
+  {% if info.explicacion_uso %}
+
+  <h3 id="por-que-se-usa">¿Por qué se usa un sistema automatizado?</h3>
+  {% for p in info.explicacion_uso|parrafos %}
+  <p>{{ p }}</p>
+  {% endfor %}
+  {% endif %}
+  {% if info.resumen_analisis_impacto %}
+
+  <h3 id="impacto">¿Qué riesgos se analizaron antes de ponerlo en marcha?</h3>
+  {% for p in info.resumen_analisis_impacto|parrafos %}
+  <p>{{ p }}</p>
+  {% endfor %}
+  {% endif %}
+  {% if info.medidas_mitigacion %}
+
+  <h3 id="mitigacion">¿Qué se hace para reducir los riesgos?</h3>
+  {% for p in info.medidas_mitigacion|parrafos %}
+  <p>{{ p }}</p>
+  {% endfor %}
+  {% endif %}
+  {% if info.procedimiento_objeciones %}
+
+  <h3 id="revision">¿Cómo se revisa una decisión?</h3>
+  <dl>
+    {% if info.procedimiento_objeciones.plazos %}
+    <dt>Plazos</dt>
+    <dd>{{ info.procedimiento_objeciones.plazos }}</dd>
+    {% endif %}
+    {% if info.procedimiento_objeciones.canales %}
+    <dt>Canales de atención</dt>
+    <dd>{{ info.procedimiento_objeciones.canales }}</dd>
+    {% endif %}
+    {% if info.procedimiento_objeciones.autoridades %}
+    <dt>Quién responde</dt>
+    <dd>{{ info.procedimiento_objeciones.autoridades }}</dd>
+    {% endif %}
+    {% if info.procedimiento_objeciones.resultados %}
+    <dt>Posibles resultados</dt>
+    <dd>{{ info.procedimiento_objeciones.resultados }}</dd>
+    {% endif %}
+  </dl>
+  {% endif %}
+  {% if info.entrenamiento and info.entrenamiento.usa_modelos_entrenados is not none %}
+
+  <h3 id="entrenamiento">¿Cómo se entrenó el sistema?</h3>
+  {% if info.entrenamiento.usa_modelos_entrenados %}
+  <dl>
+    {% if info.entrenamiento.tipos_de_datos %}
+    <dt>Datos con los que se entrenó</dt>
+    <dd>{{ info.entrenamiento.tipos_de_datos|join(", ") }}</dd>
+    {% endif %}
+    {% if info.entrenamiento.origen %}
+    <dt>De dónde vienen esos datos</dt>
+    <dd>{{ info.entrenamiento.origen }}</dd>
+    {% endif %}
+    {% if info.entrenamiento.medidas_sesgos %}
+    <dt>Qué se hizo para evitar sesgos y errores</dt>
+    <dd>{{ info.entrenamiento.medidas_sesgos }}</dd>
+    {% endif %}
+  </dl>
+  {% else %}
+  <p>El sistema no usa modelos entrenados con datos.</p>
+  {% endif %}
+  {% endif %}
+  {% if info.usa_acciones_afirmativas and info.justificacion_acciones_afirmativas %}
+
+  <h3 id="equidad">Medidas para promover la equidad</h3>
+  <p>El sistema incluye mecanismos pensados para promover la equidad o beneficiar a determinados grupos de la población. Estas son las razones:</p>
+  {% for p in info.justificacion_acciones_afirmativas|parrafos %}
+  <p>{{ p }}</p>
+  {% endfor %}
+  {% endif %}
+{% endif %}
+</main>
+<footer>
+  <p>Estos mismos datos están disponibles en formato abierto: <a href="{{ archivo_datos }}">descargar los datos (JSON)</a>.</p>
+  <p>Página generada con <em>transparencia-kit</em> a partir de la ficha algorítmica de la entidad. Esta herramienta ayuda a documentar y no certifica el cumplimiento de la ley.</p>
+</footer>
+</body>
+</html>

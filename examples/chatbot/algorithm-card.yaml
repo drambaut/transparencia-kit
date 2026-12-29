@@ -1,0 +1,15 @@
+nombre: Asistente virtual de trámites
+objetivo: Orientar a la ciudadanía sobre requisitos y pasos de los trámites de una entidad ficticia.
+funcion: Atiende las preguntas frecuentes de la ciudadanía en el canal web de la entidad y remite a la persona al canal oficial cuando no puede resolver la consulta.
+estado: implementacion
+usa_datos_personales: true
+tipos_de_datos:
+  - texto de las conversaciones
+  - nombre
+  - correo electrónico
+desarrollador: Entidad Ejemplo (ficticia), desarrollo interno
+contacto_objeciones: objeciones@example.org
+plazo_objeciones: Cinco días hábiles desde la fecha de la interacción.
+contacto_informacion: informacion@example.org
+version: 1.0.0
+fecha_actualizacion: 2026-01-15

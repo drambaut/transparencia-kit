@@ -1,0 +1,41 @@
+nombre: Priorización de solicitudes de subsidio de vivienda
+objetivo: Ordenar las solicitudes de subsidio para atender primero a los hogares con mayor necesidad, en una entidad ficticia.
+funcion: Calcula un puntaje de prioridad para cada solicitud a partir de los datos del hogar; el puntaje define el orden de atención y la preselección de beneficiarios.
+estado: implementacion
+usa_datos_personales: true
+tipos_de_datos:
+  - registros administrativos del hogar
+  - composición del hogar
+  - ingresos declarados
+  - ubicación de la vivienda
+desarrollador: Proveedor Ejemplo S.A.S. (ficticio)
+contacto_objeciones: objeciones@example.org
+plazo_objeciones: Cinco días hábiles desde la comunicación de la decisión.
+contacto_informacion: informacion@example.org
+version: 1.0.0
+fecha_actualizacion: 2026-01-15
+clasificacion:
+  criterios_alcance:
+    - usa_ia
+    - es_sda
+  categorias_mayor_exigencia:
+    - beneficios
+    - riesgos
+informacion_adicional:
+  criterios_decision: El puntaje combina ingresos por persona, número de menores y adultos mayores en el hogar, condiciones de la vivienda y antigüedad de la solicitud.
+  explicacion_uso: Las solicitudes superan la capacidad de revisión manual; el sistema permite priorizar con criterios uniformes y reducir los tiempos de respuesta.
+  medidas_mitigacion: Toda denegación es revisada por una persona antes de comunicarse; el comportamiento del modelo se audita cada trimestre y los hallazgos alimentan su mejora.
+  procedimiento_objeciones:
+    plazos: Cinco días hábiles para presentar la objeción y diez días hábiles para recibir respuesta.
+    canales: Correo electrónico de objeciones y ventanilla presencial de la entidad.
+    autoridades: Comité de revisión de la dirección de vivienda.
+    resultados: Confirmación de la decisión, corrección del puntaje o nueva evaluación del hogar.
+  entrenamiento:
+    usa_modelos_entrenados: true
+    tipos_de_datos:
+      - solicitudes históricas de subsidio
+      - resultados de visitas de verificación
+    origen: Registros administrativos de la propia entidad de los últimos cinco años.
+    medidas_sesgos: Se balancearon los datos por zona y tipo de hogar y se midieron diferencias de resultados entre grupos antes de cada actualización del modelo.
+  usa_acciones_afirmativas: true
+  justificacion_acciones_afirmativas: Los hogares con jefatura femenina y con personas con discapacidad reciben puntos adicionales, para compensar la brecha histórica de acceso al subsidio.

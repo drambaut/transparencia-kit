@@ -4,6 +4,7 @@ Framework (CLI `tk` + SDK) para ayudar a desarrolladores a **documentar y cumpli
 
 ## Fuente de verdad
 - Plan por fases: `docs/plan.md`. Regla: no avanzar al siguiente paso hasta que el actual pase su prueba.
+- Texto oficial de la directiva: `docs/fuentes/directiva-conjunta-007-2025.pdf` (y `.txt` extraído, útil para buscar). Ante cualquier duda legal, el texto manda sobre el plan.
 - Matriz artículo → funcionalidad: `docs/requisitos.md`. Cada requisito tiene un ID (`D007-ARTn`) que debe aparecer en pruebas y mensajes de error.
 
 ## Reglas específicas del dominio
