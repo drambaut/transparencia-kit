@@ -193,11 +193,25 @@ def test_un_sistema_de_mayor_exigencia_muestra_la_informacion_adicional(
         "¿Por qué se usa un sistema automatizado?",
         "¿Qué riesgos se analizaron antes de ponerlo en marcha?",
         "¿Qué se hace para reducir los riesgos?",
-        "¿Cómo se revisa una decisión?",
+        "¿Qué puede pasar con una objeción?",
         "¿Cómo se entrenó el sistema?",
         "Medidas para promover la equidad",
     ):
         assert pregunta in html
+
+
+def test_los_datos_del_art_12_aparecen_una_sola_vez_en_un_sistema_de_mayor_exigencia(
+    beneficios, resumen_beneficios
+):
+    html = generar_html(beneficios, resumen_beneficios)
+
+    for dato in (
+        beneficios.area_responsable_objeciones,
+        beneficios.plazo_objeciones,
+        beneficios.plazo_respuesta_objeciones,
+    ):
+        assert html.count(dato) == 1
+    assert beneficios.informacion_adicional.resultados_objeciones in html
 
 
 def test_el_resumen_del_analisis_de_impacto_aparece_en_la_pagina_publica(

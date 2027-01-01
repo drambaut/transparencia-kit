@@ -92,7 +92,7 @@ def test_mayor_exigencia_sin_analisis_de_impacto_falla(datos):
         ("explicacion_uso", "D007-ART13-B"),
         ("resumen_analisis_impacto", "D007-ART13-C"),
         ("medidas_mitigacion", "D007-ART13-D"),
-        ("procedimiento_objeciones", "D007-ART13-E"),
+        ("resultados_objeciones", "D007-ART13-E"),
         ("entrenamiento", "D007-ART13-F"),
     ],
 )
@@ -114,17 +114,16 @@ def test_sin_seccion_de_informacion_adicional_faltan_los_seis_elementos(datos):
     assert [e[:14] for e in errores] == [f"[D007-ART13-{x}]" for x in "ABCDEF"]
 
 
-def test_procedimiento_de_objeciones_incompleto_lista_cada_dato_faltante(datos):
-    objeciones = datos["informacion_adicional"]["procedimiento_objeciones"]
-    del objeciones["plazos"]
-    del objeciones["autoridades"]
+def test_el_literal_e_solo_pide_los_resultados_porque_el_resto_esta_en_el_art_12(datos):
+    del datos["informacion_adicional"]["resultados_objeciones"]
 
     (error,) = verificar(datos)
 
     assert error.startswith("[D007-ART13-E]")
-    assert "procedimiento_objeciones.plazos" in error
-    assert "procedimiento_objeciones.autoridades" in error
-    assert "procedimiento_objeciones.canales" not in error
+    assert "«informacion_adicional.resultados_objeciones»" in error
+    assert "campos del art. 12 de la ficha" in error
+    for dato_del_art_12 in ("plazos", "canales", "autoridades"):
+        assert f"informacion_adicional.{dato_del_art_12}" not in error
 
 
 def test_entrenamiento_sin_responder_si_usa_modelos_entrenados(datos):

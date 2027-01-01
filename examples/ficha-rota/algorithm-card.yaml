@@ -1,0 +1,15 @@
+# Ficha INCOMPLETA a propósito: sirve para comprobar que la integración continua la rechaza.
+# Errores: falta el objetivo, el estado no es válido, el correo de objeciones está mal escrito
+# y faltan los datos obligatorios de los artículos 11 y 12.
+nombre: Sistema con la ficha rota
+funcion: Ejemplo de una ficha que no debe pasar la validación.
+estado: experimental
+usa_datos_personales: false
+tipos_de_datos:
+  - texto
+desarrollador: Entidad Ejemplo (ficticia)
+contacto_objeciones: correo-mal-escrito@
+plazo_objeciones: Cinco días hábiles.
+contacto_informacion: informacion@example.org
+version: 1.0.0
+fecha_actualizacion: 2026-01-15

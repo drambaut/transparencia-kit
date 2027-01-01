@@ -53,6 +53,20 @@
     <dt>¿Quién lo desarrolló?</dt>
     <dd>{{ ficha.desarrollador }}</dd>
   </dl>
+{% if ficha.codigo_reutilizado %}
+
+  <h2 id="codigo-reutilizado">¿Se usó código de otros sistemas?</h2>
+  <p>Sí. Este sistema se construyó total o parcialmente con partes de otros sistemas.</p>
+  {% for origen in ficha.codigo_reutilizado %}
+  <h3>{{ origen.sistema_origen }}</h3>
+  <dl>
+    <dt>¿Qué se aprovechó?</dt>
+    <dd>{{ origen.funcionalidades }}</dd>
+    <dt>¿Por qué se reutilizó?</dt>
+    <dd>{{ origen.razones }}</dd>
+  </dl>
+  {% endfor %}
+{% endif %}
 
   <h2 id="datos">¿Qué datos usa?</h2>
   {% if ficha.usa_datos_personales %}
@@ -72,8 +86,12 @@
   <dl>
     <dt>¿A dónde dirigirse?</dt>
     <dd>{{ ficha.contacto_objeciones|enlace }}</dd>
-    <dt>¿En qué plazo?</dt>
+    <dt>¿Quién atiende las objeciones?</dt>
+    <dd>{{ ficha.area_responsable_objeciones }}</dd>
+    <dt>¿En qué plazo se puede presentar?</dt>
     <dd>{{ ficha.plazo_objeciones }}</dd>
+    <dt>¿En qué plazo se responde?</dt>
+    <dd>{{ ficha.plazo_respuesta_objeciones }}</dd>
   </dl>
 
   <h2 id="mas-informacion">¿Quiere saber más?</h2>
@@ -120,27 +138,13 @@
   <p>{{ p }}</p>
   {% endfor %}
   {% endif %}
-  {% if info.procedimiento_objeciones %}
+  {% if info.resultados_objeciones %}
 
-  <h3 id="revision">¿Cómo se revisa una decisión?</h3>
-  <dl>
-    {% if info.procedimiento_objeciones.plazos %}
-    <dt>Plazos</dt>
-    <dd>{{ info.procedimiento_objeciones.plazos }}</dd>
-    {% endif %}
-    {% if info.procedimiento_objeciones.canales %}
-    <dt>Canales de atención</dt>
-    <dd>{{ info.procedimiento_objeciones.canales }}</dd>
-    {% endif %}
-    {% if info.procedimiento_objeciones.autoridades %}
-    <dt>Quién responde</dt>
-    <dd>{{ info.procedimiento_objeciones.autoridades }}</dd>
-    {% endif %}
-    {% if info.procedimiento_objeciones.resultados %}
-    <dt>Posibles resultados</dt>
-    <dd>{{ info.procedimiento_objeciones.resultados }}</dd>
-    {% endif %}
-  </dl>
+  <h3 id="revision">¿Qué puede pasar con una objeción?</h3>
+  <p>Los canales, responsables y plazos para presentar una objeción están en la sección «¿No está de acuerdo con una decisión?» de esta página. Estos son los resultados posibles de la revisión:</p>
+  {% for p in info.resultados_objeciones|parrafos %}
+  <p>{{ p }}</p>
+  {% endfor %}
   {% endif %}
   {% if info.entrenamiento and info.entrenamiento.usa_modelos_entrenados is not none %}
 

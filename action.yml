@@ -1,0 +1,53 @@
+name: Validar ficha algorítmica (transparencia-kit)
+description: >-
+  Ejecuta «tk validate» sobre la ficha algorítmica del proyecto (Directiva Conjunta 007 de 2025).
+  Falla si la ficha está incompleta y avisa si lleva más de 12 meses sin actualizarse.
+  Ayuda a documentar; no certifica cumplimiento legal.
+author: transparencia-kit
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  ruta:
+    description: Carpeta o archivo de la ficha (algorithm-card.yaml).
+    required: false
+    default: "."
+  estricto:
+    description: >-
+      Con «true», los avisos (ficha sin clasificar o con más de 12 meses sin actualizar) también
+      hacen fallar la ejecución.
+    required: false
+    default: "false"
+  python-version:
+    description: Versión de Python con la que se instala transparencia-kit (3.11 o superior).
+    required: false
+    default: "3.12"
+
+runs:
+  using: composite
+  steps:
+    - name: Preparar Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Instalar transparencia-kit
+      shell: bash
+      env:
+        RUTA_DE_LA_ACCION: ${{ github.action_path }}
+      run: python -m pip install --quiet "$RUTA_DE_LA_ACCION"
+
+    - name: Validar la ficha
+      shell: bash
+      env:
+        RUTA_DE_LA_FICHA: ${{ inputs.ruta }}
+        MODO_ESTRICTO: ${{ inputs.estricto }}
+      run: |
+        # Las entradas llegan por variables de entorno (nunca interpoladas en el script)
+        # para que un valor malicioso no pueda ejecutar comandos.
+        if [ "$MODO_ESTRICTO" = "true" ]; then
+          tk validate "$RUTA_DE_LA_FICHA" --estricto
+        else
+          tk validate "$RUTA_DE_LA_FICHA"
+        fi

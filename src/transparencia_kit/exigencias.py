@@ -53,15 +53,6 @@ def _campos(info: InformacionAdicional, *nombres: str) -> list[str]:
     return [f"{_RAIZ}.{n}" for n in nombres if not getattr(info, n)]
 
 
-def _faltantes_objeciones(info: InformacionAdicional) -> list[str]:
-    procedimiento = info.procedimiento_objeciones
-    return [
-        f"{_RAIZ}.procedimiento_objeciones.{n}"
-        for n in ("plazos", "canales", "autoridades", "resultados")
-        if procedimiento is None or not getattr(procedimiento, n)
-    ]
-
-
 def _faltantes_entrenamiento(info: InformacionAdicional) -> list[str]:
     base = f"{_RAIZ}.entrenamiento"
     entrenamiento = info.entrenamiento
@@ -103,8 +94,9 @@ EXIGENCIAS = (
     ),
     Exigencia(
         "D007-ART13-E",
-        "el procedimiento para objeciones (plazos, canales, autoridades y posibles resultados)",
-        _faltantes_objeciones,
+        "los posibles resultados de una objeción (los plazos, canales y autoridades del "
+        "procedimiento ya se declaran en los campos del art. 12 de la ficha)",
+        lambda info: _campos(info, "resultados_objeciones"),
     ),
     Exigencia(
         "D007-ART13-F",

@@ -20,6 +20,9 @@ CAMPOS_OBLIGATORIOS = [
     "desarrollador",
     "contacto_objeciones",
     "plazo_objeciones",
+    "area_responsable_objeciones",
+    "plazo_respuesta_objeciones",
+    "usa_codigo_reutilizado",
     "contacto_informacion",
     "version",
     "fecha_actualizacion",
@@ -38,10 +41,20 @@ def datos_validos() -> dict:
         "desarrollador": "Entidad Ejemplo",
         "contacto_objeciones": "objeciones@entidad.gov.co",
         "plazo_objeciones": "5 días hábiles",
+        "area_responsable_objeciones": "Oficina de Atención al Ciudadano",
+        "plazo_respuesta_objeciones": "15 días hábiles",
+        "usa_codigo_reutilizado": False,
         "contacto_informacion": "info@entidad.gov.co",
         "version": "1.0.0",
         "fecha_actualizacion": "2026-01-15",
     }
+
+
+_REQUISITO_ESPERADO = {
+    "area_responsable_objeciones": "D007-ART12",
+    "plazo_respuesta_objeciones": "D007-ART12",
+    "usa_codigo_reutilizado": "D007-ART11",
+}
 
 
 def errores_de(datos: object) -> list[str]:
@@ -100,21 +113,28 @@ def test_limpia_espacios_y_normaliza_correo(datos_validos):
 def test_campo_faltante(datos_validos, campo):
     del datos_validos[campo]
 
-    assert errores_de(datos_validos) == [
-        f"[{REQUISITO_FICHA}] El campo «{campo}» es obligatorio."
-    ]
+    requisito = _REQUISITO_ESPERADO.get(campo, REQUISITO_FICHA)
+    assert errores_de(datos_validos) == [f"[{requisito}] El campo «{campo}» es obligatorio."]
 
 
 @pytest.mark.parametrize(
-    "campo", ["nombre", "objetivo", "funcion", "desarrollador", "plazo_objeciones"]
+    "campo",
+    [
+        "nombre",
+        "objetivo",
+        "funcion",
+        "desarrollador",
+        "plazo_objeciones",
+        "area_responsable_objeciones",
+        "plazo_respuesta_objeciones",
+    ],
 )
 @pytest.mark.parametrize("vacio", ["", "   "])
 def test_texto_vacio(datos_validos, campo, vacio):
     datos_validos[campo] = vacio
 
-    assert errores_de(datos_validos) == [
-        f"[{REQUISITO_FICHA}] El campo «{campo}» no puede estar vacío."
-    ]
+    requisito = _REQUISITO_ESPERADO.get(campo, REQUISITO_FICHA)
+    assert errores_de(datos_validos) == [f"[{requisito}] El campo «{campo}» no puede estar vacío."]
 
 
 def test_texto_con_tipo_incorrecto(datos_validos):
@@ -387,14 +407,14 @@ def test_informacion_adicional_con_tipo_incorrecto(datos_validos):
 
 def test_informacion_adicional_anidada_acepta_campos_parciales(datos_validos):
     datos_validos["informacion_adicional"] = {
-        "procedimiento_objeciones": {"plazos": "5 días"},
+        "resultados_objeciones": "Confirmación o corrección de la decisión",
         "entrenamiento": {"usa_modelos_entrenados": False},
     }
 
     info = Ficha.desde_diccionario(datos_validos).informacion_adicional
 
-    assert info.procedimiento_objeciones.plazos == "5 días"
-    assert info.procedimiento_objeciones.canales is None
+    assert info.resultados_objeciones == "Confirmación o corrección de la decisión"
+    assert info.criterios_decision is None
     assert info.entrenamiento.usa_modelos_entrenados is False
 
 
@@ -404,3 +424,64 @@ def test_error_desconocido_tiene_mensaje_generico():
     assert _traducir_error(error) == (
         f"[{REQUISITO_FICHA}] El campo «nombre» no es válido (algo raro)."
     )
+
+
+# ------------------------------------------- art. 11: código reutilizado
+
+ORIGEN = {
+    "sistema_origen": "Sistema de subsidios 2024",
+    "funcionalidades": "Módulo de cálculo de puntajes",
+    "razones": "Reducir tiempos de desarrollo",
+}
+
+
+def test_codigo_reutilizado_con_detalle_es_valido(datos_validos):
+    datos_validos.update(usa_codigo_reutilizado=True, codigo_reutilizado=[ORIGEN])
+
+    ficha = Ficha.desde_diccionario(datos_validos)
+
+    assert ficha.codigo_reutilizado[0].sistema_origen == "Sistema de subsidios 2024"
+
+
+def test_reutilizar_codigo_sin_detalle_falla_citando_el_art_11(datos_validos):
+    datos_validos["usa_codigo_reutilizado"] = True
+
+    assert errores_de(datos_validos) == [
+        "[D007-ART11] El campo «codigo_reutilizado» es obligatorio cuando el sistema reutiliza "
+        "código: indique al menos un sistema de origen, las funcionalidades heredadas o "
+        "adaptadas y las razones."
+    ]
+
+
+def test_reutilizar_codigo_con_lista_vacia_falla(datos_validos):
+    datos_validos.update(usa_codigo_reutilizado=True, codigo_reutilizado=[])
+
+    (error,) = errores_de(datos_validos)
+
+    assert error.startswith("[D007-ART11] El campo «codigo_reutilizado» es obligatorio cuando")
+
+
+@pytest.mark.parametrize("campo", ["sistema_origen", "funcionalidades", "razones"])
+def test_cada_sistema_de_origen_exige_sus_tres_datos(datos_validos, campo):
+    origen = {k: v for k, v in ORIGEN.items() if k != campo}
+    datos_validos.update(usa_codigo_reutilizado=True, codigo_reutilizado=[origen])
+
+    assert errores_de(datos_validos) == [
+        f"[D007-ART11] El campo «codigo_reutilizado.0.{campo}» es obligatorio."
+    ]
+
+
+def test_detalle_de_codigo_reutilizado_si_declara_que_no_reutiliza_falla(datos_validos):
+    datos_validos.update(usa_codigo_reutilizado=False, codigo_reutilizado=[ORIGEN])
+
+    (error,) = errores_de(datos_validos)
+
+    assert error.startswith("[D007-ART11] El campo «codigo_reutilizado» solo aplica cuando")
+
+
+def test_usa_codigo_reutilizado_debe_ser_booleano(datos_validos):
+    datos_validos["usa_codigo_reutilizado"] = "quizás"
+
+    assert errores_de(datos_validos) == [
+        "[D007-ART11] El campo «usa_codigo_reutilizado» debe ser verdadero o falso (true/false)."
+    ]

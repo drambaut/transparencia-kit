@@ -8,8 +8,11 @@ tipos_de_datos:
   - nombre
   - correo electrónico
 desarrollador: Entidad Ejemplo (ficticia), desarrollo interno
+usa_codigo_reutilizado: false
 contacto_objeciones: objeciones@example.org
 plazo_objeciones: Cinco días hábiles desde la fecha de la interacción.
+area_responsable_objeciones: Oficina de Atención al Ciudadano (entidad ficticia)
+plazo_respuesta_objeciones: Quince días hábiles desde la presentación de la objeción.
 contacto_informacion: informacion@example.org
 version: 1.0.0
 fecha_actualizacion: 2026-01-15
