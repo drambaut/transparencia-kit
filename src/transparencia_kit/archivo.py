@@ -9,6 +9,7 @@ Ejemplo::
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -21,11 +22,10 @@ class ArchivoFichaError(ValueError):
     """No se pudo leer o escribir el archivo de la ficha (no existe, YAML mal formado, etc.)."""
 
 
-def cargar_ficha(ruta: str | Path) -> Ficha:
-    """Lee y valida una ficha desde un archivo YAML.
+def leer_datos(ruta: str | Path) -> Any:
+    """Lee el YAML de la ficha sin validarlo (lo usa la migración de fichas antiguas).
 
-    Lanza :class:`ArchivoFichaError` si el archivo no se puede leer o no es YAML válido, y
-    :class:`~transparencia_kit.ficha.FichaInvalidaError` si el contenido no cumple D007-ART9.
+    Lanza :class:`ArchivoFichaError` si el archivo no se puede leer o no es YAML válido.
     """
     ruta = Path(ruta)
     try:
@@ -43,8 +43,17 @@ def cargar_ficha(ruta: str | Path) -> Ficha:
         marca = getattr(exc, "problem_mark", None)
         donde = f" (línea {marca.line + 1}, columna {marca.column + 1})" if marca else ""
         raise ArchivoFichaError(f"«{ruta}» no es un YAML válido{donde}.") from exc
+    return datos
 
-    return Ficha.desde_diccionario(datos)
+
+def cargar_ficha(ruta: str | Path) -> Ficha:
+    """Lee y valida una ficha desde un archivo YAML.
+
+    Lanza :class:`ArchivoFichaError` si el archivo no se puede leer o no es YAML válido, y
+    :class:`~transparencia_kit.ficha.FichaInvalidaError` si el contenido no cumple los
+    requisitos de la ficha (D007-ART9, D007-ART11, D007-ART12...).
+    """
+    return Ficha.desde_diccionario(leer_datos(ruta))
 
 
 def guardar_ficha(ficha: Ficha, ruta: str | Path) -> None:

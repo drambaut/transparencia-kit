@@ -9,8 +9,15 @@ tipos_de_datos:
   - ingresos declarados
   - ubicación de la vivienda
 desarrollador: Proveedor Ejemplo S.A.S. (ficticio)
+usa_codigo_reutilizado: true
+codigo_reutilizado:
+  - sistema_origen: Módulo de cálculo de puntajes del sistema de subsidios de la vigencia anterior (ficticio)
+    funcionalidades: Reglas de puntaje por composición del hogar, adaptadas a los nuevos criterios de priorización.
+    razones: Reducir el tiempo de desarrollo y mantener la coherencia con los puntajes ya comunicados a los hogares.
 contacto_objeciones: objeciones@example.org
 plazo_objeciones: Cinco días hábiles desde la comunicación de la decisión.
+area_responsable_objeciones: Comité de revisión de la dirección de vivienda (entidad ficticia)
+plazo_respuesta_objeciones: Diez días hábiles desde la presentación de la objeción.
 contacto_informacion: informacion@example.org
 version: 1.0.0
 fecha_actualizacion: 2026-01-15
@@ -25,11 +32,7 @@ informacion_adicional:
   criterios_decision: El puntaje combina ingresos por persona, número de menores y adultos mayores en el hogar, condiciones de la vivienda y antigüedad de la solicitud.
   explicacion_uso: Las solicitudes superan la capacidad de revisión manual; el sistema permite priorizar con criterios uniformes y reducir los tiempos de respuesta.
   medidas_mitigacion: Toda denegación es revisada por una persona antes de comunicarse; el comportamiento del modelo se audita cada trimestre y los hallazgos alimentan su mejora.
-  procedimiento_objeciones:
-    plazos: Cinco días hábiles para presentar la objeción y diez días hábiles para recibir respuesta.
-    canales: Correo electrónico de objeciones y ventanilla presencial de la entidad.
-    autoridades: Comité de revisión de la dirección de vivienda.
-    resultados: Confirmación de la decisión, corrección del puntaje o nueva evaluación del hogar.
+  resultados_objeciones: Confirmación de la decisión, corrección del puntaje o nueva evaluación del hogar.
   entrenamiento:
     usa_modelos_entrenados: true
     tipos_de_datos:

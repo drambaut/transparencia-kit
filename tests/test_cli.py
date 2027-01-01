@@ -1,6 +1,8 @@
+import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 import transparencia_kit
@@ -12,6 +14,8 @@ EJEMPLO_CHATBOT = Path(__file__).parents[1] / "examples" / "chatbot" / "algorith
 
 runner = CliRunner()
 
+MENSAJE_FALTA_ART13 = "le falta información que el art. 13 exige a los sistemas de mayor exigencia"
+
 
 def respuestas(*lineas: str) -> str:
     return "\n".join(lineas) + "\n"
@@ -19,7 +23,8 @@ def respuestas(*lineas: str) -> str:
 
 # Orden de preguntas de `tk init`: nombre, objetivo, función, estado, [fecha estimada de
 # implementación | motivo y fecha de suspensión], ¿datos personales?, tipos de datos,
-# desarrollador, contacto objeciones, plazo objeciones, contacto información, versión, fecha.
+# desarrollador, ¿reutiliza código? [detalle por sistema de origen], contacto objeciones, plazo
+# de presentación, área responsable, plazo de respuesta, contacto información, versión, fecha.
 ENTRADA_COMPLETA = respuestas(
     "Asistente de trámites",
     "Orientar a la ciudadanía",
@@ -28,8 +33,11 @@ ENTRADA_COMPLETA = respuestas(
     "y",
     "nombre, correo electrónico",
     "Entidad Ejemplo",
+    "n",
     "objeciones@example.org",
     "5 días hábiles",
+    "Oficina de Atención al Ciudadano",
+    "15 días hábiles",
     "info@example.org",
     "",  # versión por defecto
     "",  # fecha por defecto
@@ -129,7 +137,8 @@ def test_init_pregunta_los_tipos_de_datos_aunque_no_haya_datos_personales(tmp_pa
     ruta = tmp_path / "algorithm-card.yaml"
     entrada = respuestas(
         "Portal", "Publicar datos", "Muestra tablas", "implementacion", "n",
-        "texto, tablas", "interno", "o@example.org", "5 días", "i@example.org",
+        "texto, tablas", "interno", "n", "o@example.org", "5 días", "Oficina", "15 días",
+        "i@example.org",
         "2.0.0", "2026-02-01",
     )  # fmt: skip
 
@@ -180,7 +189,8 @@ def test_init_repregunta_solo_los_campos_incorrectos(tmp_path):
     ruta = tmp_path / "algorithm-card.yaml"
     entrada = respuestas(
         "Asistente", "Orientar", "Responder", "implementacion", "y", "nombre",
-        "Entidad", "correo-malo@", "5 días", "info@example.org", "", "",
+        "Entidad", "n", "correo-malo@", "5 días", "Oficina", "15 días", "info@example.org",
+        "", "",
         "objeciones@example.org",  # corrección del único campo inválido
     )  # fmt: skip
 
@@ -198,7 +208,8 @@ def test_init_reintenta_varias_veces(tmp_path):
     ruta = tmp_path / "algorithm-card.yaml"
     entrada = respuestas(
         "Asistente", "Orientar", "Responder", "implementacion", "y", "nombre",
-        "Entidad", "malo-1@", "5 días", "info@example.org", "", "",
+        "Entidad", "n", "malo-1@", "5 días", "Oficina", "15 días", "info@example.org",
+        "", "",
         "malo-2@",
         "objeciones@example.org",
     )  # fmt: skip
@@ -269,6 +280,39 @@ def test_init_informa_si_no_puede_escribir(tmp_path, monkeypatch):
 
     assert resultado.exit_code == 1
     assert "No se pudo escribir" in resultado.output
+
+
+def test_init_sin_codigo_reutilizado_no_pregunta_el_detalle(tmp_path):
+    ruta = tmp_path / "algorithm-card.yaml"
+
+    resultado = runner.invoke(app, ["init", str(ruta)], input=ENTRADA_COMPLETA)
+
+    assert resultado.exit_code == 0, resultado.output
+    assert "Sistema de origen" not in resultado.output
+    ficha = cargar_ficha(ruta)
+    assert ficha.usa_codigo_reutilizado is False
+    assert ficha.codigo_reutilizado is None
+    assert ficha.area_responsable_objeciones == "Oficina de Atención al Ciudadano"
+    assert ficha.plazo_respuesta_objeciones == "15 días hábiles"
+
+
+def test_init_con_codigo_reutilizado_pregunta_cada_sistema_de_origen(tmp_path):
+    ruta = tmp_path / "algorithm-card.yaml"
+    detalle = respuestas(
+        "y",
+        "Sistema A", "Módulo de autenticación", "Ahorrar tiempo", "y",
+        "Sistema B", "Motor de reglas", "Coherencia con decisiones previas", "n",
+    )  # fmt: skip
+    entrada = ENTRADA_COMPLETA.replace("Entidad Ejemplo\nn\n", f"Entidad Ejemplo\n{detalle}", 1)
+
+    resultado = runner.invoke(app, ["init", str(ruta)], input=entrada)
+
+    assert resultado.exit_code == 0, resultado.output
+    ficha = cargar_ficha(ruta)
+    assert ficha.usa_codigo_reutilizado is True
+    assert [o.sistema_origen for o in ficha.codigo_reutilizado] == ["Sistema A", "Sistema B"]
+    assert ficha.codigo_reutilizado[1].razones == "Coherencia con decisiones previas"
+    assert runner.invoke(app, ["validate", str(ruta)]).exit_code == 0
 
 
 def test_init_acepta_si_en_espanol(tmp_path):
@@ -370,7 +414,7 @@ def test_classify_cambia_lo_que_valida_validate(ficha_sin_clasificar):
     despues = runner.invoke(app, ["validate", str(ficha_sin_clasificar)])
 
     assert despues.exit_code == 1
-    assert "incompleta para un sistema de mayor exigencia (art. 13)" in despues.output
+    assert MENSAJE_FALTA_ART13 in despues.output
     for letra in "ABCDEF":
         assert f"[D007-ART13-{letra}]" in despues.output
 
@@ -466,7 +510,7 @@ def test_validate_mayor_exigencia_completa_sale_con_0(tmp_path):
     resultado = runner.invoke(app, ["validate", str(ruta)])
 
     assert resultado.exit_code == 0
-    assert "información adicional de mayor exigencia (D007-ART13)" in resultado.output
+    assert "D007-ART13: información adicional de mayor exigencia" in resultado.output
     assert "Aviso" not in resultado.output
 
 
@@ -592,7 +636,7 @@ def test_validate_de_un_sistema_de_mayor_exigencia_con_plantilla_sin_editar_list
     resultado = runner.invoke(app, ["validate", str(ficha_sin_clasificar)])
 
     assert resultado.exit_code == 1
-    assert "incompleta para un sistema de mayor exigencia (art. 13)" in resultado.output
+    assert MENSAJE_FALTA_ART13 in resultado.output
     assert "[D007-ART13-C]" in resultado.output
     assert "está incompleto (art. 14)" in resultado.output
 
@@ -787,3 +831,285 @@ def test_los_comandos_tienen_ayuda_en_espanol(comando, texto):
 
     assert resultado.exit_code == 0
     assert texto in resultado.output
+
+
+# ------------------------------------------- validate: salida explícita
+
+
+def test_validate_lista_los_requisitos_verificados_y_aclara_sus_limites():
+    resultado = runner.invoke(app, ["validate", str(EJEMPLO_CHATBOT)])
+
+    assert resultado.exit_code == 0
+    assert "está completa" in resultado.output
+    assert "Requisitos verificados:" in resultado.output
+    assert "D007-ART9: ficha algorítmica completa" in resultado.output
+    assert "D007-ART11: declaración sobre código reutilizado: no lo reutiliza" in resultado.output
+    assert "D007-ART12: canal de objeciones" in resultado.output
+    assert "D007-ART13" not in resultado.output
+    assert "no evalúa si es correcta ni certifica el cumplimiento legal" in resultado.output
+
+
+def test_validate_de_mayor_exigencia_lista_art_13_y_art_14_e_indica_la_clasificacion(tmp_path):
+    carpeta = tmp_path / "proyecto"
+    shutil.copytree(CARPETA_BENEFICIOS, carpeta)
+
+    resultado = runner.invoke(app, ["validate", str(carpeta)])
+
+    assert resultado.exit_code == 0, resultado.output
+    assert "D007-ART11: código reutilizado: se informaron 1 sistema de origen" in resultado.output
+    assert "D007-ART13: información adicional de mayor exigencia" in resultado.output
+    assert "D007-ART14: análisis de impacto" in resultado.output
+    assert "Clasificación: el sistema es de mayor exigencia (art. 13)" in resultado.output
+
+
+def test_validate_cuenta_varios_sistemas_de_origen_y_el_art_10(tmp_path):
+    ruta = tmp_path / "algorithm-card.yaml"
+    datos = yaml.safe_load(EJEMPLO_CHATBOT.read_text(encoding="utf-8"))
+    origen = {"sistema_origen": "A", "funcionalidades": "B", "razones": "C"}
+    datos.update(
+        usa_codigo_reutilizado=True,
+        codigo_reutilizado=[origen, origen],
+        estado="suspension",
+        motivo_estado="Se detectaron sesgos",
+        fecha_decision_estado="2026-03-01",
+    )
+    ruta.write_text(yaml.safe_dump(datos, allow_unicode=True), encoding="utf-8")
+
+    resultado = runner.invoke(app, ["validate", str(ruta)])
+
+    assert resultado.exit_code == 0, resultado.output
+    assert "se informaron 2 sistemas de origen" in resultado.output
+    assert "D007-ART10: motivo y fecha" in resultado.output
+
+
+def test_validate_describe_la_clasificacion_de_un_sistema_no_exigente(tmp_path):
+    ruta = copiar(tmp_path, EJEMPLO_CHATBOT)
+    datos = yaml.safe_load(ruta.read_text(encoding="utf-8"))
+    datos["clasificacion"] = {
+        "criterios_alcance": ["usa_ia"],
+        "categorias_mayor_exigencia": [],
+    }
+    ruta.write_text(yaml.safe_dump(datos, allow_unicode=True), encoding="utf-8")
+
+    resultado = runner.invoke(app, ["validate", str(ruta)])
+
+    assert "Clasificación: el sistema está cubierto y no es de mayor exigencia" in (
+        resultado.output
+    )
+
+
+def test_validate_describe_un_sistema_fuera_del_alcance(tmp_path):
+    ruta = copiar(tmp_path, EJEMPLO_CHATBOT)
+    datos = yaml.safe_load(ruta.read_text(encoding="utf-8"))
+    datos["clasificacion"] = {"criterios_alcance": [], "categorias_mayor_exigencia": []}
+    ruta.write_text(yaml.safe_dump(datos, allow_unicode=True), encoding="utf-8")
+
+    resultado = runner.invoke(app, ["validate", str(ruta)])
+
+    assert "Clasificación: el sistema no está cubierto por la directiva (art. 6)." in (
+        resultado.output
+    )
+
+
+# ------------------------------------------------------------------ migrate
+
+FICHA_ANTIGUA = """\
+nombre: Asistente antiguo
+objetivo: Orientar
+funcion: Responder
+estado: implementacion
+usa_datos_personales: false
+tipos_de_datos: [texto]
+desarrollador: interno
+contacto_objeciones: objeciones@example.org
+plazo_objeciones: 5 días hábiles
+contacto_informacion: info@example.org
+version: 1.0.0
+fecha_actualizacion: 2026-01-15
+"""
+
+FICHA_ANTIGUA_MAYOR_EXIGENCIA = FICHA_ANTIGUA + """\
+clasificacion:
+  criterios_alcance: [usa_ia]
+  categorias_mayor_exigencia: [beneficios]
+informacion_adicional:
+  procedimiento_objeciones:
+    plazos: Diez días hábiles
+    canales: Correo
+    autoridades: Comité de revisión
+    resultados: Confirmar o corregir la decisión
+"""
+
+
+def escribir(tmp_path: Path, texto: str) -> Path:
+    ruta = tmp_path / "algorithm-card.yaml"
+    ruta.write_text(texto, encoding="utf-8")
+    return ruta
+
+
+def test_validate_de_una_ficha_antigua_explica_que_falta_y_sugiere_migrate(tmp_path):
+    ruta = escribir(tmp_path, FICHA_ANTIGUA)
+
+    resultado = runner.invoke(app, ["validate", str(ruta)])
+
+    assert resultado.exit_code == 1
+    assert "[D007-ART12] El campo «area_responsable_objeciones» es obligatorio." in (
+        resultado.output
+    )
+    assert "[D007-ART11] El campo «usa_codigo_reutilizado» es obligatorio." in resultado.output
+    assert f"tk migrate {ruta}" in resultado.output
+
+
+def test_un_error_que_no_es_de_una_ficha_antigua_no_sugiere_migrate(tmp_path):
+    texto = EJEMPLO_CHATBOT.read_text(encoding="utf-8").replace("nombre:", "x:", 1)
+    ruta = escribir(tmp_path, texto)
+
+    resultado = runner.invoke(app, ["validate", str(ruta)])
+
+    assert resultado.exit_code == 1
+    assert "tk migrate" not in resultado.output
+
+
+def test_migrate_pregunta_solo_lo_nuevo_y_deja_la_ficha_valida(tmp_path):
+    ruta = escribir(tmp_path, FICHA_ANTIGUA)
+    entrada = respuestas("n", "Oficina de Atención", "15 días hábiles")
+
+    resultado = runner.invoke(app, ["migrate", str(ruta)], input=entrada)
+
+    assert resultado.exit_code == 0, resultado.output
+    assert "Nombre del sistema" not in resultado.output
+    ficha = cargar_ficha(ruta)
+    assert ficha.usa_codigo_reutilizado is False
+    assert ficha.area_responsable_objeciones == "Oficina de Atención"
+    assert ficha.plazo_respuesta_objeciones == "15 días hábiles"
+    assert ficha.nombre == "Asistente antiguo"
+    assert runner.invoke(app, ["validate", str(ruta)]).exit_code == 0
+
+
+def test_migrate_guarda_una_copia_de_la_version_anterior(tmp_path):
+    ruta = escribir(tmp_path, FICHA_ANTIGUA)
+
+    resultado = runner.invoke(
+        app, ["migrate", str(ruta)], input=respuestas("n", "Oficina", "15 días")
+    )
+
+    respaldo = tmp_path / "algorithm-card.yaml.bak"
+    assert respaldo.read_text(encoding="utf-8") == FICHA_ANTIGUA
+    assert "algorithm-card.yaml.bak" in resultado.output
+    assert "se pierden los comentarios" in resultado.output
+
+
+def test_migrate_acepta_una_carpeta(tmp_path):
+    escribir(tmp_path, FICHA_ANTIGUA)
+
+    resultado = runner.invoke(
+        app, ["migrate", str(tmp_path)], input=respuestas("n", "Oficina", "15 días")
+    )
+
+    assert resultado.exit_code == 0, resultado.output
+
+
+def test_migrate_con_codigo_reutilizado_pide_el_detalle(tmp_path):
+    ruta = escribir(tmp_path, FICHA_ANTIGUA)
+    entrada = respuestas(
+        "s", "Sistema A", "Módulo de reglas", "Ahorrar tiempo", "n", "Oficina", "15 días"
+    )
+
+    resultado = runner.invoke(app, ["migrate", str(ruta)], input=entrada)
+
+    assert resultado.exit_code == 0, resultado.output
+    ficha = cargar_ficha(ruta)
+    assert ficha.usa_codigo_reutilizado is True
+    assert ficha.codigo_reutilizado[0].sistema_origen == "Sistema A"
+
+
+def test_migrate_mueve_el_procedimiento_de_objeciones_y_propone_lo_que_ya_decia(tmp_path):
+    ruta = escribir(tmp_path, FICHA_ANTIGUA_MAYOR_EXIGENCIA)
+    # Se acepta la propuesta (Enter) para el área y el plazo de respuesta.
+    entrada = respuestas("n", "", "")
+
+    resultado = runner.invoke(app, ["migrate", str(ruta)], input=entrada)
+
+    assert resultado.exit_code == 0, resultado.output
+    assert "resultados_objeciones" in resultado.output
+    assert "Se eliminó «informacion_adicional.procedimiento_objeciones»" in resultado.output
+    ficha = cargar_ficha(ruta)
+    assert ficha.area_responsable_objeciones == "Comité de revisión"
+    assert ficha.plazo_respuesta_objeciones == "Diez días hábiles"
+    assert ficha.informacion_adicional.resultados_objeciones == "Confirmar o corregir la decisión"
+
+
+def test_migrate_sin_datos_por_preguntar_solo_mueve_el_procedimiento_antiguo(tmp_path):
+    texto = (
+        FICHA_ANTIGUA_MAYOR_EXIGENCIA
+        + "usa_codigo_reutilizado: false\n"
+        + "area_responsable_objeciones: Oficina\n"
+        + "plazo_respuesta_objeciones: 15 días\n"
+    )
+    ruta = escribir(tmp_path, texto)
+
+    resultado = runner.invoke(app, ["migrate", str(ruta)])
+
+    assert resultado.exit_code == 0, resultado.output
+    assert "Faltan datos" not in resultado.output
+    ficha = cargar_ficha(ruta)
+    assert ficha.area_responsable_objeciones == "Oficina"
+    assert ficha.informacion_adicional.resultados_objeciones == "Confirmar o corregir la decisión"
+
+
+def test_migrate_no_toca_una_ficha_que_ya_esta_al_dia(tmp_path):
+    ruta = copiar(tmp_path, EJEMPLO_CHATBOT)
+
+    resultado = runner.invoke(app, ["migrate", str(ruta)])
+
+    assert resultado.exit_code == 0
+    assert "ya está al día" in resultado.output
+    assert not (tmp_path / "algorithm-card.yaml.bak").exists()
+
+
+def test_migrate_no_modifica_el_archivo_si_quedan_otros_errores(tmp_path):
+    texto = FICHA_ANTIGUA.replace("contacto_informacion: info@example.org\n", "")
+    ruta = escribir(tmp_path, texto)
+
+    resultado = runner.invoke(
+        app, ["migrate", str(ruta)], input=respuestas("n", "Oficina", "15 días")
+    )
+
+    assert resultado.exit_code == 1
+    assert "«contacto_informacion» es obligatorio" in resultado.output
+    assert "No se modificó el archivo" in resultado.output
+    assert ruta.read_text(encoding="utf-8") == texto
+    assert not (tmp_path / "algorithm-card.yaml.bak").exists()
+
+
+def test_migrate_archivo_inexistente_sale_con_1(tmp_path):
+    resultado = runner.invoke(app, ["migrate", str(tmp_path / "no-existe.yaml")])
+
+    assert resultado.exit_code == 1
+    assert "No se encontró el archivo" in resultado.output
+
+
+def test_migrate_con_una_ficha_que_no_es_un_conjunto_de_campos_sale_con_1(tmp_path):
+    ruta = escribir(tmp_path, "- uno\n- dos\n")
+
+    resultado = runner.invoke(app, ["migrate", str(ruta)])
+
+    assert resultado.exit_code == 1
+    assert "debe ser un conjunto de campos" in resultado.output
+
+
+def test_migrate_informa_si_no_puede_escribir(tmp_path, monkeypatch):
+    ruta = escribir(tmp_path, FICHA_ANTIGUA)
+
+    def falla(*_args, **_kwargs):
+        raise OSError("disco lleno")
+
+    monkeypatch.setattr(cli.shutil, "copyfile", falla)
+
+    resultado = runner.invoke(
+        app, ["migrate", str(ruta)], input=respuestas("n", "Oficina", "15 días")
+    )
+
+    assert resultado.exit_code == 1
+    assert "No se pudo actualizar" in resultado.output
+    assert ruta.read_text(encoding="utf-8") == FICHA_ANTIGUA

@@ -6,6 +6,27 @@ Duración estimada: 2 semanas de vacaciones + mejoras posteriores.
 
 > Regla del plan: no se avanza al siguiente paso hasta que el paso actual pase su prueba.
 
+## Estado de la implementación
+
+| Fase | Estado |
+|---|---|
+| 0 · Preparación | Hecha; falta la revisión jurídica de la matriz (paso 0.2) |
+| 1 · Ficha | Hecha |
+| 2 · Clasificador | Hecha |
+| 3 · Publicación | Hecha; falta revisión jurídica de los textos y prueba con lector de pantalla |
+| 4 · Integración continua | Hecha en código. El workflow y la acción **no se han ejecutado en GitHub**: se probaron su estructura y el script de validación en local |
+| 5 · SDK | Hecha (aviso, bitácora, objeciones, ejemplo FastAPI) |
+| 6 · Cierre | Documentación hecha; instalación limpia y recorrido `init → classify → validate → publish` verificados en local |
+
+### Pendientes antes del 1.0.0 (no son de código)
+
+- [ ] **Punto de control 1:** que 1–2 desarrolladores usen `init`, `classify` y `validate` y anotar qué no entendieron.
+- [ ] Revisión por una persona con formación jurídica (matriz de requisitos, textos de la página y texto del aviso del art. 15).
+- [ ] Prueba de la página pública con lector de pantalla real (NVDA, JAWS o Narrador).
+- [ ] Ejecutar el workflow de CI y la acción en GitHub (primer pull request).
+- [ ] **Punto de control 2:** publicar `0.1.0` en GitHub (y opcionalmente PyPI) y recoger comentarios. Reemplazar `<organizacion>` en los ejemplos de la acción.
+- [ ] Lanzamiento `1.0.0`: «alguien externo lo usa sin ayuda».
+
 ---
 
 ## Fase 0 · Preparación (medio día)

@@ -13,6 +13,16 @@
   "desarrollador": "Proveedor Ejemplo S.A.S. (ficticio)",
   "contacto_objeciones": "objeciones@example.org",
   "plazo_objeciones": "Cinco días hábiles desde la comunicación de la decisión.",
+  "area_responsable_objeciones": "Comité de revisión de la dirección de vivienda (entidad ficticia)",
+  "plazo_respuesta_objeciones": "Diez días hábiles desde la presentación de la objeción.",
+  "usa_codigo_reutilizado": true,
+  "codigo_reutilizado": [
+    {
+      "sistema_origen": "Módulo de cálculo de puntajes del sistema de subsidios de la vigencia anterior (ficticio)",
+      "funcionalidades": "Reglas de puntaje por composición del hogar, adaptadas a los nuevos criterios de priorización.",
+      "razones": "Reducir el tiempo de desarrollo y mantener la coherencia con los puntajes ya comunicados a los hogares."
+    }
+  ],
   "contacto_informacion": "informacion@example.org",
   "version": "1.0.0",
   "fecha_actualizacion": "2026-01-15",
@@ -31,12 +41,7 @@
     "explicacion_uso": "Las solicitudes superan la capacidad de revisión manual; el sistema permite priorizar con criterios uniformes y reducir los tiempos de respuesta.",
     "resumen_analisis_impacto": "Antes de poner en marcha el sistema, la entidad lo evaluó con las solicitudes de los últimos cinco años, separando los resultados por zona y por tipo de hogar.\n\nSe encontró que los hogares sin ingresos formales recibían un puntaje menor al que les correspondía. Este problema se corrigió cambiando la forma en que el sistema trata los ingresos declarados.\n\nTambién se identificó que las solicitudes de zonas rurales tardaban más en completarse, por lo que se habilitó un canal de apoyo presencial. Ninguna decisión de denegación se comunica sin que antes la revise una persona.",
     "medidas_mitigacion": "Toda denegación es revisada por una persona antes de comunicarse; el comportamiento del modelo se audita cada trimestre y los hallazgos alimentan su mejora.",
-    "procedimiento_objeciones": {
-      "plazos": "Cinco días hábiles para presentar la objeción y diez días hábiles para recibir respuesta.",
-      "canales": "Correo electrónico de objeciones y ventanilla presencial de la entidad.",
-      "autoridades": "Comité de revisión de la dirección de vivienda.",
-      "resultados": "Confirmación de la decisión, corrección del puntaje o nueva evaluación del hogar."
-    },
+    "resultados_objeciones": "Confirmación de la decisión, corrección del puntaje o nueva evaluación del hogar.",
     "entrenamiento": {
       "usa_modelos_entrenados": true,
       "tipos_de_datos": [

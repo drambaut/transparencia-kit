@@ -1,4 +1,4 @@
-"""Modelo de la ficha algorítmica (requisitos D007-ART9, D007-ART6 y D007-ART13).
+"""Modelo de la ficha algorítmica (requisitos D007-ART6, ART9, ART11, ART12 y ART13).
 
 El camino soportado para crear una ficha desde datos externos (YAML, JSON, formularios)
 es :meth:`Ficha.desde_diccionario`, que devuelve errores en español claro y citando el
@@ -7,7 +7,8 @@ requisito incumplido. Construir ``Ficha(...)`` directamente lanza el
 
 La ficha tiene tres partes:
 
-* Los campos del art. 9 (obligatorios siempre).
+* Los campos del art. 9 (obligatorios siempre), más los de los arts. 11 (declaración sobre
+  código reutilizado) y 12 (área responsable y plazo de respuesta de las objeciones).
 * ``clasificacion``: resultado de ``tk classify`` (arts. 6 y 13). Opcional hasta clasificar.
 * ``informacion_adicional``: lo que el art. 13 exige a los sistemas de mayor exigencia. Su
   completitud se verifica en :mod:`transparencia_kit.exigencias`, no al leer el archivo,
@@ -25,6 +26,9 @@ Ejemplo::
     ...     "desarrollador": "Desarrollado internamente por la entidad",
     ...     "contacto_objeciones": "objeciones@entidad.gov.co",
     ...     "plazo_objeciones": "5 días hábiles",
+    ...     "area_responsable_objeciones": "Oficina de Atención al Ciudadano",
+    ...     "plazo_respuesta_objeciones": "15 días hábiles",
+    ...     "usa_codigo_reutilizado": False,
     ...     "contacto_informacion": "info@entidad.gov.co",
     ...     "version": "1.0.0",
     ...     "fecha_actualizacion": "2026-01-15",
@@ -59,6 +63,8 @@ REQUISITO_FICHA = "D007-ART9"
 REQUISITO_CLASIFICACION = "D007-ART6, D007-ART13"
 REQUISITO_INFORMACION_ADICIONAL = "D007-ART13"
 REQUISITO_ESTADO_FINAL = "D007-ART10"
+REQUISITO_CODIGO_REUTILIZADO = "D007-ART11"
+REQUISITO_OBJECIONES = "D007-ART12"
 
 # Requisito que se cita en el mensaje de error según el primer campo afectado.
 # Lo que no aparece aquí se atribuye al art. 9 (ficha algorítmica).
@@ -67,6 +73,10 @@ _REQUISITO_POR_CAMPO = {
     "informacion_adicional": REQUISITO_INFORMACION_ADICIONAL,
     "motivo_estado": REQUISITO_ESTADO_FINAL,
     "fecha_decision_estado": REQUISITO_ESTADO_FINAL,
+    "usa_codigo_reutilizado": REQUISITO_CODIGO_REUTILIZADO,
+    "codigo_reutilizado": REQUISITO_CODIGO_REUTILIZADO,
+    "area_responsable_objeciones": REQUISITO_OBJECIONES,
+    "plazo_respuesta_objeciones": REQUISITO_OBJECIONES,
 }
 
 
@@ -127,13 +137,12 @@ class Clasificacion(_Seccion):
         return bool(self.categorias_mayor_exigencia)
 
 
-class ProcedimientoObjeciones(_Seccion):
-    """Art. 13, literal e): plazos, canales, autoridades responsables y posibles resultados."""
+class CodigoReutilizado(_Seccion):
+    """Art. 11: un sistema de origen del código reutilizado."""
 
-    plazos: Texto | None = None
-    canales: Texto | None = None
-    autoridades: Texto | None = None
-    resultados: Texto | None = None
+    sistema_origen: Texto
+    funcionalidades: Texto
+    razones: Texto
 
 
 class Entrenamiento(_Seccion):
@@ -152,7 +161,9 @@ class InformacionAdicional(_Seccion):
     explicacion_uso: Texto | None = None  # literal b)
     resumen_analisis_impacto: Texto | None = None  # literal c)
     medidas_mitigacion: Texto | None = None  # literal d)
-    procedimiento_objeciones: ProcedimientoObjeciones | None = None  # literal e)
+    # Literal e): los plazos, canales y autoridades ya se declaran en los campos del art. 12 de
+    # la ficha (obligatorios para todo sistema); aquí solo se añaden los posibles resultados.
+    resultados_objeciones: Texto | None = None
     entrenamiento: Entrenamiento | None = None  # literal f)
     usa_acciones_afirmativas: bool | None = None  # parágrafo 2
     justificacion_acciones_afirmativas: Texto | None = None  # parágrafo 2
@@ -175,6 +186,12 @@ class Ficha(BaseModel):
     desarrollador: Texto
     contacto_objeciones: Contacto
     plazo_objeciones: Texto
+    area_responsable_objeciones: Texto
+    plazo_respuesta_objeciones: Texto
+    usa_codigo_reutilizado: bool
+    codigo_reutilizado: list[CodigoReutilizado] | None = Field(
+        default=None, validate_default=True
+    )
     contacto_informacion: Contacto
     version: Annotated[str, Field(pattern=r"^\d+\.\d+\.\d+$")]
     fecha_actualizacion: date
@@ -203,6 +220,26 @@ class Ficha(BaseModel):
             raise PydanticCustomError(
                 "obligatorio_segun_estado",
                 "es obligatorio cuando el sistema está suspendido o descontinuado",
+            )
+        return valor
+
+    @field_validator("codigo_reutilizado")
+    @classmethod
+    def _detalle_del_codigo_reutilizado(
+        cls, valor: list[CodigoReutilizado] | None, info: ValidationInfo
+    ) -> list[CodigoReutilizado] | None:
+        reutiliza = info.data.get("usa_codigo_reutilizado")
+        if reutiliza is True and not valor:
+            raise PydanticCustomError(
+                "obligatorio_si_reutiliza",
+                "es obligatorio cuando el sistema reutiliza código: indique al menos un sistema "
+                "de origen, las funcionalidades heredadas o adaptadas y las razones",
+            )
+        if reutiliza is False and valor:
+            raise PydanticCustomError(
+                "solo_si_reutiliza",
+                "solo aplica cuando el sistema reutiliza código; elimínelo o marque "
+                "«usa_codigo_reutilizado» como verdadero",
             )
         return valor
 
@@ -279,7 +316,13 @@ def _traducir_error(error: Mapping[str, Any]) -> str:
         detalle = "debe tener formato MAYOR.MENOR.PARCHE (por ejemplo, 1.0.0)"
     elif tipo in _MENSAJES_ESTANDAR:
         detalle = _MENSAJES_ESTANDAR[tipo]
-    elif tipo in {"correo_invalido", "obligatorio_segun_estado", "fecha_futura"}:
+    elif tipo in {
+        "correo_invalido",
+        "obligatorio_segun_estado",
+        "obligatorio_si_reutiliza",
+        "solo_si_reutiliza",
+        "fecha_futura",
+    }:
         detalle = error["msg"]
     else:
         detalle = f"no es válido ({error['msg']})"

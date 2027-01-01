@@ -24,6 +24,9 @@ def ficha() -> Ficha:
             "desarrollador": "Proveedor S.A.S.",
             "contacto_objeciones": "objeciones@example.org",
             "plazo_objeciones": "5 días hábiles",
+            "area_responsable_objeciones": "Oficina de Atención",
+            "plazo_respuesta_objeciones": "15 días hábiles",
+            "usa_codigo_reutilizado": False,
             "contacto_informacion": "Ventanilla de atención, sede central",
             "version": "2.1.0",
             "fecha_actualizacion": "2026-03-01",
@@ -41,7 +44,7 @@ def test_el_ejemplo_de_beneficios_carga_con_clasificacion_e_informacion_adiciona
     ficha = cargar_ficha(EJEMPLO_BENEFICIOS)
 
     assert ficha.clasificacion.es_mayor_exigencia is True
-    assert ficha.informacion_adicional.procedimiento_objeciones.plazos.startswith("Cinco días")
+    assert ficha.informacion_adicional.resultados_objeciones.startswith("Confirmación")
 
 
 def test_ida_y_vuelta_del_ejemplo_de_beneficios(tmp_path):
